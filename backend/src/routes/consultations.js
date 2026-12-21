@@ -1,5 +1,5 @@
 const express = require('express');
-const { body } = require('express-validator');
+const { body, param } = require('express-validator');
 const { authenticate } = require('../middleware/authenticate');
 const { authorize } = require('../middleware/authenticate');
 const { validate } = require('../middleware/validate');
@@ -21,12 +21,14 @@ router.post('/', authenticate, authorize('CLIENT'), [
 
 // PATCH /api/v1/consultations/:id/status
 router.patch('/:id/status', authenticate, [
+  param('id').isUUID(),
   body('status').isIn(['CONFIRMED', 'CANCELLED', 'COMPLETED']),
   validate,
 ], consultationController.updateStatus);
 
 // POST /api/v1/consultations/:id/review
 router.post('/:id/review', authenticate, authorize('CLIENT'), [
+  param('id').isUUID(),
   body('rating').isInt({ min: 1, max: 5 }),
   body('review').optional().isLength({ max: 500 }),
   validate,

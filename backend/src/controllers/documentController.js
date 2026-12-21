@@ -1,3 +1,4 @@
+const { assertOwner } = require('../lib/authz');
 const { prisma } = require('../utils/prisma');
 const logger = require('../utils/logger');
 const fs = require('fs');
@@ -69,24 +70,17 @@ exports.uploadDocument = async (req, res, next) => {
 // DELETE /api/v1/documents/:id
 exports.deleteDocument = async (req, res, next) => {
   try {
-    const document = await prisma.document.findUnique({
-      where: { id: req.params.id },
-    });
-
-    if (!document) {
-      return res.status(404).json({ success: false, message: 'Document not found' });
-    }
-
-    if (document.userId !== req.user.id) {
-      return res.status(403).json({ success: false, message: 'Not authorized' });
-    }
+    const document = assertOwner(
+      await prisma.document.findFirst({ where: { id: req.params.id, userId: req.user.id } }),
+      req.user.id,
+    );
 
     // Delete file from disk
     if (document.fileUrl && fs.existsSync(document.fileUrl)) {
       fs.unlink(document.fileUrl, () => {});
     }
 
-    await prisma.document.delete({ where: { id: req.params.id } });
+    await prisma.document.delete({ where: { id: document.id } });
 
     logger.info(`Document deleted: ${req.params.id} by user ${req.user.id}`);
 

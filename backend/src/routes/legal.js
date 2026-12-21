@@ -8,7 +8,7 @@ const router = express.Router();
 
 // POST /api/v1/legal/search
 router.post('/search', authenticate, [
-  body('query').notEmpty().isLength({ min: 5, max: 500 }),
+  body('query').isString().notEmpty().isLength({ min: 5, max: 500 }),
   body('topK').optional().isInt({ min: 1, max: 10 }),
   validate,
 ], legalController.searchLegal);

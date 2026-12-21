@@ -1,14 +1,9 @@
 const { prisma } = require('../utils/prisma');
 const { v4: uuidv4 } = require('uuid');
 const logger = require('../utils/logger');
-const crypto = require('crypto');
 
-// Generate a secure API key
-const generateApiKey = () => {
-  const prefix = 'nyay';
-  const secret = crypto.randomBytes(32).toString('hex');
-  return `${prefix}_${secret}`;
-};
+// Organization API keys were stored in plain text and gave the owner's full
+// role. They are disabled until a scoped, hashed design ships (see 02-ARCHITECTURE).
 
 // GET /api/v1/organizations/mine
 exports.getMyOrganizations = async (req, res, next) => {
@@ -82,7 +77,6 @@ exports.createOrganization = async (req, res, next) => {
           gstin,
           plan: 'STARTER',
           isActive: true,
-          apiKey: generateApiKey(),
         },
       });
 
@@ -164,10 +158,7 @@ exports.getOrganization = async (req, res, next) => {
       return res.status(404).json({ success: false, message: 'Organization not found' });
     }
 
-    // Security: hide API key from non-owners and non-admins
-    if (!['OWNER', 'ADMIN'].includes(membership.role)) {
-      organization.apiKey = null;
-    }
+    delete organization.apiKey;
 
     res.json({
       success: true,
@@ -225,50 +216,10 @@ exports.updateOrganization = async (req, res, next) => {
 };
 
 // POST /api/v1/organizations/:id/regenerate-key
-exports.regenerateApiKey = async (req, res, next) => {
-  try {
-    // Security: only OWNER can regenerate
-    const membership = await prisma.organizationMember.findUnique({
-      where: {
-        organizationId_userId: {
-          organizationId: req.params.id,
-          userId: req.user.id,
-        },
-      },
-    });
-
-    if (!membership || membership.role !== 'OWNER') {
-      return res.status(403).json({
-        success: false,
-        message: 'Only the organization owner can regenerate the API key',
-      });
-    }
-
-    const newApiKey = generateApiKey();
-
-    const organization = await prisma.organization.update({
-      where: { id: req.params.id },
-      data: { apiKey: newApiKey },
-    });
-
-    await prisma.auditLog.create({
-      data: {
-        userId: req.user.id,
-        action: 'API_KEY_REGENERATED',
-        entity: 'organization',
-        entityId: req.params.id,
-        metadata: { orgName: organization.name },
-      },
-    });
-
-    logger.info(`API key regenerated for org: ${req.params.id} by user ${req.user.id}`);
-
-    res.json({
-      success: true,
-      message: 'API key regenerated. Update all systems using the old key immediately.',
-      data: { apiKey: newApiKey },
-    });
-  } catch (error) {
-    next(error);
-  }
+exports.regenerateApiKey = (req, res) => {
+  res.status(410).json({
+    success: false,
+    message: 'API keys are disabled',
+    error: { code: 'GONE', message: 'API keys are disabled' },
+  });
 };

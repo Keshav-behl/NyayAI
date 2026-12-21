@@ -3,90 +3,100 @@ const cors = require('cors');
 const helmet = require('helmet');
 const morgan = require('morgan');
 const compression = require('compression');
-const rateLimit = require('express-rate-limit');
+const cookieParser = require('cookie-parser');
 
 const healthRouter = require('./routes/health');
-const authRouter = require('./routes/auth');
+const authRoutes = require('./routes/auth');
 const usersRouter = require('./routes/users');
 const documentsRouter = require('./routes/documents');
 const lawyersRouter = require('./routes/lawyers');
 const consultationsRouter = require('./routes/consultations');
-const { errorHandler } = require('./middleware/errorHandler');
-const { notFound } = require('./middleware/notFound');
-const logger = require('./utils/logger');
 const legalRouter = require('./routes/legal');
 const organizationsRouter = require('./routes/organizations');
 const chatRouter = require('./routes/chat');
 const adminRouter = require('./routes/admin');
+const { errorHandler } = require('./middleware/errorHandler');
+const { notFound } = require('./middleware/notFound');
+const { createAuthLimiter, createApiLimiter } = require('./middleware/rateLimits');
+const { readFlags } = require('./config/flags');
+const logger = require('./utils/logger');
 
-
+const flags = readFlags();
 const app = express();
 
-app.use(helmet());
+// Render puts one proxy in front of the app; without this every user shares
+// the proxy's IP for rate limiting.
+app.set('trust proxy', 1);
+app.disable('x-powered-by');
+
+// This is a JSON API: nothing it returns should load scripts, styles or frames.
+app.use(helmet({
+  contentSecurityPolicy: {
+    useDefaults: false,
+    directives: { defaultSrc: ["'none'"], frameAncestors: ["'none'"] },
+  },
+  crossOriginResourcePolicy: { policy: 'same-site' },
+}));
 app.use(compression());
 
-// FRONTEND_URL accepts a comma-separated list so both local dev and the
-// deployed Vercel domain can be allowed at once (e.g. after Phase 8 deploy,
-// set FRONTEND_URL="http://localhost:5173,https://nyayai.vercel.app").
+// FRONTEND_URL is a comma-separated allow-list, e.g.
+// "http://localhost:5173,https://nyay-ai-delta.vercel.app".
 const allowedOrigins = (process.env.FRONTEND_URL || 'http://localhost:5173')
   .split(',')
   .map((o) => o.trim())
   .filter(Boolean);
 
 app.use(cors({
-  origin: (origin, callback) => {
-    if (!origin || allowedOrigins.includes(origin)) return callback(null, true);
-    callback(new Error('Not allowed by CORS'));
-  },
+  origin: (origin, callback) => callback(null, !origin || allowedOrigins.includes(origin)),
   credentials: true,
   methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
-  allowedHeaders: ['Content-Type', 'Authorization', 'X-Org-ID'],
+  allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With'],
 }));
 
-const limiter = rateLimit({
-  windowMs: parseInt(process.env.RATE_LIMIT_WINDOW_MS) || 15 * 60 * 1000,
-  max: parseInt(process.env.RATE_LIMIT_MAX) || 100,
-  message: { success: false, message: 'Too many requests, please try again later.' },
-  standardHeaders: true,
-  legacyHeaders: false,
-});
-app.use('/api/', limiter);
-
-
-app.use(express.json({ limit: '10mb' }));
-app.use(express.urlencoded({ extended: true, limit: '10mb' }));
+app.use(cookieParser());
+app.use(express.json({ limit: '1mb' }));
+app.use(express.urlencoded({ extended: true, limit: '1mb' }));
 
 if (process.env.NODE_ENV === 'development') {
   app.use(morgan('dev'));
-} else {
-  app.use(morgan('combined', {
+} else if (process.env.NODE_ENV !== 'test') {
+  // ':url' can carry query strings but never tokens: tokens travel in headers and cookies.
+  app.use(morgan(':remote-addr :method :url :status :res[content-length] - :response-time ms', {
     stream: { write: (message) => logger.info(message.trim()) },
   }));
 }
 
-app.use('/api/v1/legal', legalRouter);
+const authLimiter = createAuthLimiter();
+const apiLimiter = createApiLimiter();
+
 app.use('/health', healthRouter);
-app.use('/api/v1/auth', authRouter);
+app.use('/api/', apiLimiter);
+app.use('/api/v1/auth', authRoutes(authLimiter));
 app.use('/api/v1/users', usersRouter);
 app.use('/api/v1/documents', documentsRouter);
-app.use('/api/v1/lawyers', lawyersRouter);
-app.use('/api/v1/consultations', consultationsRouter);
-app.use('/api/v1/organizations', organizationsRouter);
+app.use('/api/v1/legal', legalRouter);
 app.use('/api/v1/chat', chatRouter);
 app.use('/api/v1/admin', adminRouter);
+if (flags.marketplace) {
+  app.use('/api/v1/lawyers', lawyersRouter);
+  app.use('/api/v1/consultations', consultationsRouter);
+}
+if (flags.orgs) {
+  app.use('/api/v1/organizations', organizationsRouter);
+}
 
 app.get('/api/v1', (req, res) => {
   res.json({
     name: 'NyayAI API',
     version: '1.0.0',
-    description: 'AI-powered Indian Legal Platform',
+    description: 'Research and drafting aid for advocates in India',
     endpoints: {
       health: '/health',
       auth: '/api/v1/auth',
       users: '/api/v1/users',
       documents: '/api/v1/documents',
-      lawyers: '/api/v1/lawyers',
-      consultations: '/api/v1/consultations',
+      legal: '/api/v1/legal',
+      chat: '/api/v1/chat',
     },
   });
 });

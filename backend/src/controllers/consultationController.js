@@ -117,8 +117,9 @@ exports.updateStatus = async (req, res, next) => {
       include: { lawyer: true },
     });
 
-    if (!consultation) {
-      return res.status(404).json({ success: false, message: 'Consultation not found' });
+    // Only the two parties may see that this consultation exists.
+    if (!consultation || (consultation.clientId !== userId && consultation.lawyer.userId !== userId)) {
+      return res.status(404).json({ success: false, message: 'Consultation not found', error: { code: 'NOT_FOUND', message: 'Not found' } });
     }
 
     // Only client can cancel, only lawyer can confirm/complete
