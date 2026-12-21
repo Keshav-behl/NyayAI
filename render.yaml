@@ -35,10 +35,13 @@ services:
         generateValue: true
       - key: REFRESH_TOKEN_PEPPER
         generateValue: true
-      - key: JWT_EXPIRES_IN
-        value: 7d
-      - key: JWT_REFRESH_EXPIRES_IN
-        value: 30d
+      # Access tokens last 15 minutes; refresh cookies 30 days (P03).
+      - key: ACCESS_TOKEN_TTL
+        value: 15m
+      # The site and API are on different sites until P18 puts them on one
+      # domain, so the refresh cookie must be SameSite=None (always Secure).
+      - key: REFRESH_COOKIE_SAMESITE
+        value: none
       # Comma-separated allowed frontend origins, e.g. https://nyay-ai-delta.vercel.app
       - key: FRONTEND_URL
         sync: false
