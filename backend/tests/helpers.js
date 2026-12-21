@@ -58,6 +58,7 @@ async function cleanup(prisma, users) {
   if (ids.length) {
     await prisma.auditLog.deleteMany({ where: { userId: { in: ids } } });
     await prisma.document.deleteMany({ where: { userId: { in: ids } } });
+    await prisma.matter.deleteMany({ where: { ownerId: { in: ids } } });
     await prisma.user.deleteMany({ where: { id: { in: ids } } });
   }
   await prisma.$disconnect();

@@ -28,6 +28,7 @@ model User {
   refreshTokens RefreshToken[]
   auditLogs     AuditLog[]
   conversations Conversation[]
+  matters       Matter[]
 
   @@map("users")
 }
@@ -333,4 +334,61 @@ enum IngestionStage {
   ENRICHED
   REVIEWED
   INGESTED
+}
+
+// ─── Matters and hearing dates (P10) ─────────────────────────────
+
+enum MatterStatus {
+  ACTIVE
+  DISPOSED
+  ARCHIVED
+}
+
+enum HearingSource {
+  MANUAL
+  IMPORT
+  COURT_DATA
+}
+
+model Matter {
+  id          String       @id @default(uuid())
+  ownerId     String
+  title       String
+  clientName  String?
+  clientPhone String? // never sent to the AI provider
+  court       String
+  caseType    String?
+  caseNumber  String?
+  cnr         String? // 16 chars: ^[A-Z]{4}\d{12}$
+  stage       String?
+  status      MatterStatus @default(ACTIVE)
+  notes       String?      @db.Text
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+
+  owner    User      @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  hearings Hearing[]
+
+  @@unique([ownerId, cnr])
+  @@index([ownerId, status])
+  @@map("matters")
+}
+
+model Hearing {
+  id        String        @id @default(uuid())
+  matterId  String
+  ownerId   String // denormalised for fast "today" queries
+  date      DateTime      @db.Date // court date in IST, no time part
+  purpose   String?
+  outcome   String?
+  note      String?       @db.Text
+  source    HearingSource @default(MANUAL)
+  createdAt DateTime      @default(now())
+  updatedAt DateTime      @updatedAt
+
+  matter Matter @relation(fields: [matterId], references: [id], onDelete: Cascade)
+
+  @@index([ownerId, date])
+  @@index([matterId])
+  @@map("hearings")
 }
