@@ -2,37 +2,29 @@ const express = require('express');
 const { prisma } = require('../utils/prisma');
 
 const router = express.Router();
+const READY_TIMEOUT_MS = 2000;
 
-router.get('/', async (req, res) => {
-  const start = Date.now();
-  let dbStatus = 'healthy';
-  let dbLatency = null;
+// Liveness: used by Render. Says nothing about the environment.
+router.get('/', (req, res) => {
+  res.status(200).json({ status: 'ok' });
+});
 
+// Readiness: used by the uptime monitor. Checks the database only.
+router.get('/ready', async (req, res) => {
+  let timer;
   try {
-    await prisma.$queryRaw`SELECT 1`;
-    dbLatency = Date.now() - start;
+    await Promise.race([
+      prisma.$queryRaw`SELECT 1`,
+      new Promise((_, reject) => {
+        timer = setTimeout(() => reject(new Error('timeout')), READY_TIMEOUT_MS);
+      }),
+    ]);
+    res.status(200).json({ db: 'ok' });
   } catch (err) {
-    dbStatus = 'unhealthy';
+    res.status(503).json({ db: 'down' });
+  } finally {
+    clearTimeout(timer);
   }
-
-  const status = dbStatus === 'healthy' ? 'ok' : 'degraded';
-
-  res.status(status === 'ok' ? 200 : 503).json({
-    status,
-    timestamp: new Date().toISOString(),
-    service: 'NyayAI API',
-    version: '1.0.0',
-    environment: process.env.NODE_ENV,
-    uptime: Math.floor(process.uptime()),
-    database: {
-      status: dbStatus,
-      latencyMs: dbLatency,
-    },
-    memory: {
-      heapUsedMB: Math.round(process.memoryUsage().heapUsed / 1024 / 1024),
-      heapTotalMB: Math.round(process.memoryUsage().heapTotal / 1024 / 1024),
-    },
-  });
 });
 
 module.exports = router;
