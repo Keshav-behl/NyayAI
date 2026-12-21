@@ -15,6 +15,7 @@ const legalRouter = require('./routes/legal');
 const organizationsRouter = require('./routes/organizations');
 const chatRouter = require('./routes/chat');
 const adminRouter = require('./routes/admin');
+const { matters: mattersRouter, hearings: hearingsRouter } = require('./routes/matters');
 const { errorHandler } = require('./middleware/errorHandler');
 const { notFound } = require('./middleware/notFound');
 const { createAuthLimiter, createApiLimiter } = require('./middleware/rateLimits');
@@ -77,6 +78,8 @@ app.use('/api/v1/documents', documentsRouter);
 app.use('/api/v1/legal', legalRouter);
 app.use('/api/v1/chat', chatRouter);
 app.use('/api/v1/admin', adminRouter);
+app.use('/api/v1/matters', mattersRouter);
+app.use('/api/v1/hearings', hearingsRouter);
 if (flags.marketplace) {
   app.use('/api/v1/lawyers', lawyersRouter);
   app.use('/api/v1/consultations', consultationsRouter);
@@ -97,6 +100,8 @@ app.get('/api/v1', (req, res) => {
       documents: '/api/v1/documents',
       legal: '/api/v1/legal',
       chat: '/api/v1/chat',
+      matters: '/api/v1/matters',
+      hearings: '/api/v1/hearings',
     },
   });
 });
