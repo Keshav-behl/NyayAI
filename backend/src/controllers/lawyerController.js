@@ -1,5 +1,24 @@
 const { prisma } = require('../utils/prisma');
 
+// Public lawyer listings never include contact details (email, phone).
+const PUBLIC_LAWYER_SELECT = {
+  id: true,
+  fullName: true,
+  barCouncilNumber: true,
+  specializations: true,
+  experienceYears: true,
+  consultationFee: true,
+  languages: true,
+  city: true,
+  state: true,
+  bio: true,
+  rating: true,
+  totalReviews: true,
+  isVerified: true,
+  isAvailable: true,
+  user: { select: { id: true, isVerified: true } },
+};
+
 // GET /api/v1/lawyers
 exports.listLawyers = async (req, res, next) => {
   try {
@@ -31,11 +50,7 @@ exports.listLawyers = async (req, res, next) => {
         skip,
         take: parseInt(limit),
         orderBy: [{ rating: 'desc' }, { totalReviews: 'desc' }],
-        include: {
-          user: {
-            select: { id: true, email: true, isVerified: true },
-          },
-        },
+        select: PUBLIC_LAWYER_SELECT,
       }),
       prisma.lawyerProfile.count({ where }),
     ]);
@@ -62,11 +77,7 @@ exports.getLawyer = async (req, res, next) => {
   try {
     const lawyer = await prisma.lawyerProfile.findUnique({
       where: { id: req.params.id },
-      include: {
-        user: {
-          select: { id: true, email: true },
-        },
-      },
+      select: PUBLIC_LAWYER_SELECT,
     });
 
     if (!lawyer) {

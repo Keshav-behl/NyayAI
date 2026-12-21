@@ -1,46 +1,39 @@
 import axios from 'axios'
+import { API_BASE, getAccessToken, refreshSession, endSession } from './session'
 
-// In local dev this stays empty and Vite's proxy forwards /api to the
-// backend. In production (Vercel), VITE_API_URL must point at the deployed
-// Render backend since frontend and backend are on different origins.
-const API_BASE = import.meta.env.VITE_API_URL || ''
-
+// In local dev VITE_API_URL is empty and Vite's proxy forwards /api to the
+// backend. In production it points at the deployed API.
 const api = axios.create({
   baseURL: `${API_BASE}/api/v1`,
-  headers: { 'Content-Type': 'application/json' },
+  headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'nyayai' },
+  withCredentials: true,
   timeout: 120000,
 })
 
 api.interceptors.request.use((config) => {
-  const token = localStorage.getItem('accessToken')
+  const token = getAccessToken()
   if (token) config.headers.Authorization = `Bearer ${token}`
   return config
 })
+
+const isAuthCall = (url = '') => /\/auth\/(login|register|refresh|logout)$/.test(url)
 
 api.interceptors.response.use(
   (res) => res,
   async (error) => {
     const original = error.config
-    if (error.response?.status === 401 && !original._retry) {
+    if (error.response?.status === 401 && original && !original._retry && !isAuthCall(original.url)) {
       original._retry = true
-      const refreshToken = localStorage.getItem('refreshToken')
-      if (refreshToken) {
-        try {
-          const res = await axios.post(`${API_BASE}/api/v1/auth/refresh`, { refreshToken })
-          const { accessToken, refreshToken: newRefresh } = res.data.data
-          localStorage.setItem('accessToken', accessToken)
-          localStorage.setItem('refreshToken', newRefresh)
-          original.headers.Authorization = `Bearer ${accessToken}`
-          return api(original)
-        } catch {
-          localStorage.removeItem('accessToken')
-          localStorage.removeItem('refreshToken')
-          window.location.href = '/login'
-        }
+      try {
+        const { accessToken } = await refreshSession()
+        original.headers.Authorization = `Bearer ${accessToken}`
+        return api(original)
+      } catch {
+        endSession()
       }
     }
     return Promise.reject(error)
-  }
+  },
 )
 
 export default api

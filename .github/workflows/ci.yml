@@ -23,8 +23,11 @@ jobs:
           --health-cmd "pg_isready -U nyayai" --health-interval 5s --health-timeout 5s --health-retries 10
     env:
       DATABASE_URL: postgresql://nyayai:nyayai@localhost:5432/nyayai_test
+      SHADOW_DATABASE_URL: postgresql://nyayai:nyayai@localhost:5432/nyayai_shadow
       JWT_SECRET: ci-only-not-a-secret
       JWT_REFRESH_SECRET: ci-only-not-a-secret-either
+      REFRESH_TOKEN_PEPPER: ci-only-not-a-secret-pepper
+      AUTH_USER_CACHE_MS: "0"
       NODE_ENV: test
     defaults:
       run:
@@ -39,7 +42,11 @@ jobs:
       - run: npm ci
       - run: npx prisma generate
       - run: npx prisma migrate deploy
-      - run: npm test -- --passWithNoTests
+      - name: Migrations match schema.prisma
+        run: |
+          PGPASSWORD=nyayai psql -h localhost -U nyayai -d nyayai_test -c 'CREATE DATABASE nyayai_shadow'
+          npx prisma migrate diff --from-migrations prisma/migrations --to-schema-datamodel prisma/schema.prisma --shadow-database-url "$SHADOW_DATABASE_URL" --exit-code
+      - run: npm test -- --runInBand --forceExit --passWithNoTests
 
   frontend:
     runs-on: ubuntu-latest

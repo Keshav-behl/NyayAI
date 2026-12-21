@@ -1,72 +1,64 @@
 const jwt = require('jsonwebtoken');
 const { prisma } = require('../utils/prisma');
 
-exports.authenticate = async (req, res, next) => {
-  const authHeader = req.headers.authorization;
-  if (!authHeader || !authHeader.startsWith('Bearer ')) {
-    return res.status(401).json({ success: false, message: 'No token provided' });
-  }
+// Short cache so every request doesn't hit the database. Deactivation calls
+// invalidateUserCache, so it takes effect immediately on this instance.
+const cache = new Map();
+const cacheMs = () => {
+  const v = parseInt(process.env.AUTH_USER_CACHE_MS, 10);
+  return Number.isFinite(v) && v >= 0 ? v : 30000;
+};
 
-  const token = authHeader.split(' ')[1];
+async function loadUser(id) {
+  const ttl = cacheMs();
+  const hit = cache.get(id);
+  if (ttl > 0 && hit && hit.expires > Date.now()) return hit.user;
+  const user = await prisma.user.findUnique({
+    where: { id },
+    select: { id: true, role: true, isActive: true, tokenVersion: true },
+  });
+  if (ttl > 0) cache.set(id, { user, expires: Date.now() + ttl });
+  return user;
+}
 
-  // Check if it's an API key (starts with nyay_)
-  if (token.startsWith('nyay_')) {
-    return exports.authenticateApiKey(token, req, res, next);
-  }
+function invalidateUserCache(id) {
+  if (id) cache.delete(id);
+  else cache.clear();
+}
 
-  // Otherwise treat as JWT
+const unauthorized = (res, message = 'Invalid or expired token') =>
+  res.status(401).json({ success: false, message, error: { code: 'UNAUTHORIZED', message } });
+
+async function authenticate(req, res, next) {
+  const header = req.headers.authorization;
+  if (!header || !header.startsWith('Bearer ')) return unauthorized(res, 'No token provided');
+
+  let decoded;
   try {
-    const decoded = jwt.verify(token, process.env.JWT_SECRET);
-    req.user = { id: decoded.userId, role: decoded.role };
-    next();
+    decoded = jwt.verify(header.slice(7), process.env.JWT_SECRET);
   } catch (err) {
-    return res.status(401).json({ success: false, message: 'Invalid or expired token' });
+    return unauthorized(res);
   }
-};
+  if (!decoded || typeof decoded.userId !== 'string') return unauthorized(res);
 
-exports.authenticateApiKey = async (apiKey, req, res, next) => {
   try {
-    const organization = await prisma.organization.findUnique({
-      where: { apiKey },
-      include: {
-        members: {
-          where: { role: 'OWNER' },
-          include: {
-            user: { select: { id: true, email: true, role: true } },
-          },
-          take: 1,
-        },
-      },
-    });
-
-    if (!organization) {
-      return res.status(401).json({ success: false, message: 'Invalid API key' });
+    const user = await loadUser(decoded.userId);
+    if (!user || !user.isActive || (user.tokenVersion || 0) !== (decoded.tv || 0)) {
+      return unauthorized(res);
     }
-
-    if (!organization.isActive) {
-      return res.status(403).json({ success: false, message: 'Organization is inactive' });
-    }
-
-    // Attach org context — use owner's user ID for audit logs
-    const owner = organization.members[0]?.user;
-    req.user = {
-      id: owner?.id,
-      role: owner?.role || 'ORG_ADMIN',
-      organizationId: organization.id,
-      orgName: organization.name,
-      orgPlan: organization.plan,
-      isApiKeyAuth: true,
-    };
-
-    next();
-  } catch (error) {
-    return res.status(500).json({ success: false, message: 'API key authentication failed' });
+    req.user = { id: user.id, role: user.role };
+    return next();
+  } catch (err) {
+    return next(err);
   }
+}
+
+const authorize = (...roles) => (req, res, next) => {
+  if (!req.user || !roles.includes(req.user.role)) {
+    const message = 'Insufficient permissions';
+    return res.status(403).json({ success: false, message, error: { code: 'FORBIDDEN', message } });
+  }
+  return next();
 };
 
-exports.authorize = (...roles) => (req, res, next) => {
-  if (!roles.includes(req.user.role)) {
-    return res.status(403).json({ success: false, message: 'Insufficient permissions' });
-  }
-  next();
-};
+module.exports = { authenticate, authorize, invalidateUserCache };
