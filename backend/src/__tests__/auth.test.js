@@ -1,3 +1,4 @@
+process.env.JWT_SECRET = process.env.JWT_SECRET || 'unit-test-secret';
 const request = require('supertest');
 const app = require('../app');
 const { prisma } = require('../utils/prisma');
@@ -10,10 +11,10 @@ jest.mock('../utils/prisma', () => ({
       create: jest.fn(),
     },
     refreshToken: {
-      create: jest.fn(),
+      create: jest.fn().mockResolvedValue({ id: 'rt-1' }),
       findUnique: jest.fn(),
-      delete: jest.fn(),
-      deleteMany: jest.fn(),
+      updateMany: jest.fn(),
+      update: jest.fn(),
     },
   },
 }));
@@ -66,6 +67,11 @@ describe('Auth - Register', () => {
     expect(res.status).toBe(201);
     expect(res.body.success).toBe(true);
     expect(res.body.data.accessToken).toBeDefined();
+    expect(res.body.data.refreshToken).toBeUndefined();
+    expect(res.headers['set-cookie'].join(';')).toMatch(/nyay_rt=.*HttpOnly/i);
+    const stored = prisma.refreshToken.create.mock.calls[0][0].data;
+    expect(stored.tokenHash).toMatch(/^[a-f0-9]{64}$/);
+    expect(stored.token).toBeUndefined();
   });
 });
 
@@ -115,5 +121,28 @@ describe('Auth - Login', () => {
     expect(res.status).toBe(200);
     expect(res.body.data.accessToken).toBeDefined();
     expect(res.body.data.user.passwordHash).toBeUndefined();
+    expect(res.body.data.refreshToken).toBeUndefined();
+    expect(res.headers['set-cookie'].join(';')).toMatch(/nyay_rt=/);
+  });
+
+  it('returns 403 for a deactivated account', async () => {
+    const hash = await bcrypt.hash('Str0ngPass1', 4);
+    prisma.user.findUnique.mockResolvedValueOnce({
+      id: 'uuid-123', email: 'user@nyayai.in', role: 'CLIENT', passwordHash: hash, isActive: false,
+    });
+    const res = await request(app).post('/api/v1/auth/login').send({ email: 'user@nyayai.in', password: 'Str0ngPass1' });
+    expect(res.status).toBe(403);
+    expect(prisma.refreshToken.create).not.toHaveBeenCalled();
+  });
+});
+describe('Auth - Refresh', () => {
+  it('requires the X-Requested-With header', async () => {
+    const res = await request(app).post('/api/v1/auth/refresh').set('Cookie', 'nyay_rt=abc');
+    expect(res.status).toBe(403);
+  });
+
+  it('returns 401 without a cookie', async () => {
+    const res = await request(app).post('/api/v1/auth/refresh').set('X-Requested-With', 'nyayai');
+    expect(res.status).toBe(401);
   });
 });

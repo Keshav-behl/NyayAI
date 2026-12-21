@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef, useCallback } from 'react'
 import ReactMarkdown from 'react-markdown'
 import api from '../services/api'
+import { authFetch } from '../services/session'
 
 const API_BASE = import.meta.env.VITE_API_URL || ''
 
@@ -113,13 +114,9 @@ export default function ChatWindow({ conversationId, onConversationStarted }) {
     setIsStreaming(true)
 
     try {
-      const token = localStorage.getItem('accessToken')
-      const response = await fetch(`${API_BASE}/api/v1/chat/stream`, {
+      const response = await authFetch(`${API_BASE}/api/v1/chat/stream`, {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
-        },
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ query, history: historyForRequest, conversationId: conversationId || undefined }),
       })
 

@@ -4,6 +4,7 @@ const { prisma } = require('../utils/prisma');
 const logger = require('../utils/logger');
 const { sanitizeQuestion, sanitizeForPrompt } = require('../utils/sanitize');
 const { NVIDIA_MODEL } = require('../utils/claude');
+const { assertOwner } = require('../lib/authz');
 
 // Keyword-based router: personal_law has its own dedicated Pinecone namespace
 // (built in this sprint). Everything else falls back to __default__, which
@@ -139,7 +140,21 @@ exports.streamChat = async (req, res, next) => {
 
   const safeQuery = sanitizeQuestion(query);
   if (!safeQuery) {
-    return res.status(400).json({ success: false, message: 'Invalid query' });
+    return res.status(400).json({ success: false, message: 'Invalid query', error: { code: 'BAD_REQUEST', message: 'Invalid query' } });
+  }
+
+  // Appending to a conversation requires owning it. A foreign or unknown id is a
+  // 404 before any AI call is made; it never creates or appends anything.
+  if (incomingConversationId) {
+    try {
+      const existing = await prisma.conversation.findFirst({
+        where: { id: incomingConversationId, userId: req.user.id },
+        select: { id: true, userId: true },
+      });
+      assertOwner(existing, req.user.id);
+    } catch (error) {
+      return next(error);
+    }
   }
 
   res.writeHead(200, {
@@ -161,7 +176,7 @@ exports.streamChat = async (req, res, next) => {
   const safeHistory = Array.isArray(history)
     ? history.slice(-6).map((m) => ({
         role: m.role === 'assistant' ? 'assistant' : 'user',
-        content: sanitizeForPrompt(String(m.content || '')),
+        content: sanitizeForPrompt(String(m.content || '').slice(0, 4000)),
       }))
     : [];
 
@@ -206,6 +221,14 @@ exports.streamChat = async (req, res, next) => {
       });
       conversationId = conversation.id;
     }
+
+    // Re-scope the write to the owner as well, in case the conversation was
+    // deleted or moved while the answer streamed.
+    const owned = await prisma.conversation.findFirst({
+      where: { id: conversationId, userId: req.user.id },
+      select: { id: true },
+    });
+    if (!owned) throw new Error('Conversation no longer available');
 
     await prisma.chatMessage.createMany({
       data: [

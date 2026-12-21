@@ -1,3 +1,4 @@
+const { assertOwner } = require('../lib/authz');
 const fs = require('fs');
 const path = require('path');
 const pdfParse = require('pdf-parse');
@@ -44,20 +45,11 @@ exports.analyzeDoc = async (req, res, next) => {
       return res.status(400).json({ success: false, message: 'Invalid analysis type' });
     }
 
-    // Fetch document — security: verify ownership
-    const document = await prisma.document.findUnique({
-      where: { id: documentId },
-    });
-
-    if (!document) {
-      return res.status(404).json({ success: false, message: 'Document not found' });
-    }
-
-    // Security: verify document belongs to requesting user
-    if (document.userId !== req.user.id) {
-      logger.warn(`Unauthorized analysis attempt: user ${req.user.id} on doc ${documentId}`);
-      return res.status(403).json({ success: false, message: 'Not authorized' });
-    }
+    // Ownership: a document that isn't yours is reported as not found.
+    const document = assertOwner(
+      await prisma.document.findFirst({ where: { id: documentId, userId: req.user.id } }),
+      req.user.id,
+    );
 
     // Check if analysis already exists
     const existing = await prisma.aiAnalysis.findFirst({
@@ -159,8 +151,9 @@ exports.analyzeDoc = async (req, res, next) => {
 
     // Reset document status on error
     try {
-      await prisma.document.update({
-        where: { id: req.params.id },
+      // Scoped to the owner so a failed request can't touch someone else's document.
+      await prisma.document.updateMany({
+        where: { id: req.params.id, userId: req.user.id, status: 'PROCESSING' },
         data: { status: 'UPLOADED' },
       });
     } catch {}
@@ -174,18 +167,10 @@ exports.getAnalyses = async (req, res, next) => {
   try {
     const { id: documentId } = req.params;
 
-    // Security: verify document ownership
-    const document = await prisma.document.findUnique({
-      where: { id: documentId },
-    });
-
-    if (!document) {
-      return res.status(404).json({ success: false, message: 'Document not found' });
-    }
-
-    if (document.userId !== req.user.id) {
-      return res.status(403).json({ success: false, message: 'Not authorized' });
-    }
+    assertOwner(
+      await prisma.document.findFirst({ where: { id: documentId, userId: req.user.id }, select: { id: true, userId: true } }),
+      req.user.id,
+    );
 
     const analyses = await prisma.aiAnalysis.findMany({
       where: { documentId },
