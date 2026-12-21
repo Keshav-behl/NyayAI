@@ -1,5 +1,6 @@
 import { useAuth } from '../hooks/useAuth'
 import { useNavigate, Link } from 'react-router-dom'
+import { FLAGS } from '../flags'
 
 const ROLE_COLORS = {
   CLIENT: 'bg-blue-500/20 text-blue-300',
@@ -17,15 +18,17 @@ export default function DashboardPage() {
     navigate('/')
   }
 
-const cards = [
+const allCards = [
   { title: 'Profile', desc: 'Complete your personal details', icon: '👤', week: 'Week 2', link: '/profile', ready: true },
   { title: 'Documents', desc: 'Upload and analyse legal documents', icon: '📄', week: 'Week 2', link: '/documents', ready: true },
-  { title: 'Lawyers', desc: 'Find and book verified advocates', icon: '⚖️', week: 'Week 2', link: '/lawyers', ready: true },
-  { title: 'Consultations', desc: 'Manage your legal consultations', icon: '📅', week: 'Week 3', link: '/consultations', ready: true },
+  { title: 'Lawyers', desc: 'Find and book verified advocates', icon: '⚖️', week: 'Week 2', link: '/lawyers', ready: true, flag: 'marketplace' },
+  { title: 'Consultations', desc: 'Manage your legal consultations', icon: '📅', week: 'Week 3', link: '/consultations', ready: true, flag: 'marketplace' },
   { title: 'AI Research', desc: 'Query IPC, CrPC, and case law', icon: '🤖', week: 'Week 5', link: '/legal-research', ready: true },
   { title: 'Legal Chat', desc: 'Immersive chat with citations and history', icon: '💬', week: 'Week 6', link: '/chat', ready: true },
-  { title: 'Organizations', desc: 'Manage your firm or enterprise org', icon: '🏢', week: 'Week 6', link: '/organizations', ready: true },
+  { title: 'Organizations', desc: 'Manage your firm or enterprise org', icon: '🏢', week: 'Week 6', link: '/organizations', ready: true, flag: 'orgs' },
 ]
+
+const cards = allCards.filter(c => !c.flag || FLAGS[c.flag])
 
 const ADMIN_CARD = { title: 'Ingestion Status', desc: 'Legal corpus MVP progress', icon: '📊', link: '/admin/ingestion', ready: true }
 

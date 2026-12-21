@@ -29,3 +29,8 @@ backend/prisma/migrations/*.sql.bak
 
 # Jest
 jest.config.js.bak
+# Phase 0 hygiene
+.env.*
+!.env.example
+*.zip
+.claude/worktrees/

@@ -17,93 +17,63 @@ const INDIAN_LANGS = [
   { word: 'Justice', note: 'English' },
 ]
 
+// Example conversations shown on the landing page. They are labelled as examples
+// in the UI and must stay legally accurate: statute text only, no case law.
 const PROMPTS = [
   {
-    q: "Employer withheld two months' salary — what are my options?",
+    q: "IPC 302 — what is the section under the new criminal law?",
     stream: [
-      { type: 'p', text: "Under the Payment of Wages Act, 1936 (for wages ≤ ₹24,000/month) or Section 15 of the Industrial Disputes Act, 1947, withholding wages without legal authorisation is actionable." },
-      { type: 'p', text: "You have three escalating remedies, ordered by speed and cost:" },
-      { type: 'steps', items: [
-        { k: 'Step 1', v: 'Written demand notice to employer, giving 15 days to pay. Keep proof of delivery.' },
-        { k: 'Step 2', v: 'File a complaint with the Labour Commissioner (free). Average resolution: 45–90 days.' },
-        { k: 'Step 3', v: 'If unresolved, approach the Labour Court under Sec. 33C(2), I.D. Act for recovery.' },
-      ]},
-      { type: 'p', text: "Precedent favours employees — see Haryana Urban Dev. Authority v. Shakuntla Devi (2004) on recovery of withheld wages with interest.", cites: ['§15 ID Act', 'HUDA v. Shakuntla'] },
+      { type: 'p', text: "Murder was punishable under Section 302 of the Indian Penal Code. For offences committed on or after 1 July 2024, the Bharatiya Nyaya Sanhita, 2023 applies, and punishment for murder is in Section 103(1) BNS: death or imprisonment for life, and a fine.", cites: ['BNS s.103', 'IPC s.302'] },
+      { type: 'p', text: "Which law applies depends on the date of the offence. Check the bare text before relying on this." },
     ],
-    actions: ['Draft demand notice', 'Find Labour Commissioner (Bengaluru)', 'Calculate interest payable', 'Prepare case timeline'],
+    actions: ['Open BNS s.103', 'Open IPC s.302', 'Draft from a template'],
   },
   {
-    q: "Review this SaaS MSA for risk — 40-page agreement.",
+    q: "Cheque bounced. What are the steps under Section 138 NI Act?",
     stream: [
-      { type: 'p', text: "Completed — scanned 38 clauses, flagged 6 risk items. Two are P0 for Indian jurisdiction." },
-      { type: 'risks', items: [
-        { level: 'risk', clause: '§12.4 Liability', note: 'Cap set at fees paid in last 3 months. Market standard is 12 months. Recommend renegotiating.' },
-        { level: 'risk', clause: '§18.1 Jurisdiction', note: 'Exclusive seat in Delaware — unenforceable for Indian party under Modi Entertainment Ltd. (2003). Recommend neutral seat (Singapore) or Indian arbitration.' },
-        { level: 'warn', clause: '§7.3 Data Processing', note: 'Does not reference DPDP Act, 2023 obligations. Missing: cross-border transfer mechanism, breach notification SLA.' },
-        { level: 'warn', clause: '§22 Termination', note: 'No transition assistance clause. Recommend 90-day wind-down.' },
-      ]},
-      { type: 'p', text: "I've generated redlines and a negotiation brief — open the document workspace to review.", cites: ['DPDP Act §11', 'Modi Ent. (2003)'] },
-    ],
-    actions: ['Open redline document', 'Generate negotiation brief', 'Export risk summary (PDF)', 'Schedule review with senior'],
-  },
-  {
-    q: "File a consumer complaint against a builder for delayed possession.",
-    stream: [
-      { type: 'p', text: "This falls under the Real Estate (Regulation and Development) Act, 2016 (RERA) — the stronger forum for homebuyers. You have parallel remedies under the Consumer Protection Act, 2019." },
+      { type: 'p', text: "Under Section 138 of the Negotiable Instruments Act, 1881, the payee must send a written demand notice within 30 days of learning that the cheque was dishonoured. The drawer then has 15 days to pay.", cites: ['NI Act s.138'] },
       { type: 'steps', items: [
-        { k: 'Forum', v: 'State RERA Authority (faster, builder-specific) or NCDRC if claim > ₹2 Cr.' },
-        { k: 'Limitation', v: '3 years from possession-date default. Your matter is within limitation.' },
-        { k: 'Relief', v: 'Refund with interest (SBI MCLR + 2%), or possession with delay compensation.' },
+        { k: 'Notice', v: 'Written demand within 30 days of the information of dishonour.' },
+        { k: 'Wait', v: '15 days from receipt of the notice for payment.' },
+        { k: 'Complaint', v: 'Within one month after the 15 days end (Section 142).' },
       ]},
-      { type: 'p', text: "Pioneer Urban Land v. Govindan (2019, SC) is the leading case — homebuyers are 'financial creditors' and can also trigger IBC. I'll prepare the RERA petition shell.", cites: ['RERA §18', 'Pioneer Urban (2019)'] },
+      { type: 'p', text: "Punishment can extend to two years' imprisonment, a fine up to twice the cheque amount, or both.", cites: ['NI Act s.142'] },
     ],
-    actions: ['Draft RERA petition', 'Calculate interest (SBI MCLR)', 'Check builder RERA status', 'Estimate recovery timeline'],
+    actions: ['Draft demand notice', 'Open NI Act s.138', 'Add matter to Today board'],
   },
 ]
 
 const STEPS = [
   {
     num: '01',
-    title: 'Ask — or upload the problem in its raw form.',
-    body: 'Natural-language queries, a contract PDF, a voice note from a client, a brief scanned from the court. NyayAI normalises the input, identifies the legal surface area, and routes to the right reasoning pipeline.',
+    title: 'Ask in plain words.',
+    body: 'Type a question the way you would ask a senior: a section number, an old IPC or CrPC reference, or a situation.',
     preview: [
-      { tag: '→ INPUT', val: 'Contract.pdf · 42 pages · executed 2024-11-08' },
-      { tag: '→ PARSED', val: 'Master Services Agreement / SaaS / Cross-border' },
-      { tag: '→ ROUTE', val: 'contract.review + compliance.dpdp + jurisdiction.enforcement' },
-      { tag: '→ POLICY', val: 'firm_standard.v12 · partner_preferences[raj.mehta]' },
+      { tag: '→ ASK', val: '"IPC 420 under the new law?"' },
     ],
   },
   {
     num: '02',
-    title: 'Retrieve from a living corpus of Indian law.',
-    body: "Our RAG engine pulls from statutes, subordinate legislation, Supreme Court + High Court judgments, tribunal rulings, and — for enterprise tenants — the firm's internal precedent. Every fact traces back to a source.",
+    title: 'Answers come from the statute text.',
+    body: "NyayAI searches the text of the Acts in its library and answers only from what it finds. If it can't find a source, it says so instead of guessing.",
     preview: [
-      { tag: '→ SEARCH', val: '"liability cap" AND "SaaS" AND jurisdiction:IN' },
-      { tag: '→ MATCHES', val: '38 statutes · 214 judgments · 1,904 contract clauses' },
-      { tag: '→ RANKED', val: 'Pioneer Urban (2019) · Modi Ent. (2003) · DPDP Act 2023 §11' },
-      { tag: '→ GROUND', val: '6 citations passed provenance + freshness check' },
+      { tag: '→ SOURCE', val: 'Bare Acts from India Code' },
     ],
   },
   {
     num: '03',
-    title: 'Reason — with structure, confidence bands, and defensible output.',
-    body: 'Output is never a flat paragraph. It is a structured answer: issues framed, authorities cited, remedies ranked by speed & cost, drafts generated inline. Every claim is hoverable — one click opens the source.',
+    title: 'Every section it cites is checked.',
+    body: 'Section citations are checked against the retrieved text before you see them. You can still be wrong if you skip reading the section, so open it.',
     preview: [
-      { tag: '→ ISSUES', val: '[3] identified · 2 material · 1 ancillary' },
-      { tag: '→ REMEDIES', val: 'RERA petition (primary) · Consumer forum (alt) · IBC (strategic)' },
-      { tag: '→ DRAFT', val: 'RERA Form A populated · ready for partner review' },
-      { tag: '→ AUDIT', val: 'All outputs logged · citation integrity 100%' },
+      { tag: '→ CITATIONS', val: 'Checked against retrieved text' },
     ],
   },
   {
     num: '04',
-    title: 'Learn — from every lawyer edit.',
-    body: 'When a senior partner rewrites a clause, overrides a citation, or flags a hallucination, NyayAI captures the delta (anonymised, consented, firm-scoped). This feedback loop is why the platform gets sharper every quarter.',
+    title: 'Drafts in your own format.',
+    body: 'Upload your Word format, pick the matter, and get a first draft with unknown facts clearly marked for you to fill in.',
     preview: [
-      { tag: '→ EDITS', val: '187 captured this week · 94% clause-level' },
-      { tag: '→ OVERRIDES', val: '12 citation substitutions · 3 model-level corrections' },
-      { tag: '→ APPLIED', val: 'Policy updates scheduled for 2026.Q2 release' },
-      { tag: '→ PRIVACY', val: 'PII stripped at write · firm tenant isolation · DPDP-compliant' },
+      { tag: '→ DRAFT', val: 'Your format · marked for review' },
     ],
   },
 ]
@@ -160,11 +130,10 @@ function ChatDemo() {
         <div className="chat-head">
           <div className="chat-head-left">
             <span className="chat-dot" />
-            <span>NYAYAI · LEGAL COPILOT</span>
+            <span>NYAYAI · EXAMPLE</span>
           </div>
           <div style={{ display: 'flex', gap: 14, fontFamily: 'var(--mono)', fontSize: 10, color: 'var(--ink-4)', letterSpacing: '0.15em' }}>
-            <span>RAG · INDIAN LAW CORPUS</span>
-            <span>v 0.9</span>
+            <span>STATUTE TEXT · BETA</span>
           </div>
         </div>
 
@@ -186,7 +155,7 @@ function ChatDemo() {
               <div className="msg-ai-role">
                 <span style={{ display: 'inline-block', width: 6, height: 6, background: 'var(--gold)', borderRadius: '50%' }} />
                 <span>NyayAI</span>
-                <span style={{ color: 'var(--ink-4)', marginLeft: 8 }}>· grounded response</span>
+                <span style={{ color: 'var(--ink-4)', marginLeft: 8 }}>· example</span>
               </div>
               <div className="msg-ai-body">
                 {shown.map((b, i) => {
@@ -321,9 +290,9 @@ function HowItWorks() {
             </div>
           </div>
           <div>
-            <h2 className="h2">Four movements, from ambiguous legal problem to defensible action.</h2>
+            <h2 className="h2">How NyayAI works today.</h2>
             <p className="lede" style={{ marginTop: 20 }}>
-              Every NyayAI answer is grounded, cited, and auditable. Click any step to expand the trace.
+              NyayAI is in beta. Here is what it does now, in four steps.
             </p>
           </div>
         </div>
@@ -353,10 +322,10 @@ function HowItWorks() {
 
 function Tenets() {
   const tenets = [
-    { n: '01', t: 'Every answer carries its citations.', b: "No unsourced claim, ever. Hover any sentence to see the statute, case, or clause it rests on." },
-    { n: '02', t: 'Built for Indian law, not adapted to it.', b: "Common law muscle memory doesn't transfer. Our reasoning is trained on the Constitution, the Codes, and decades of SC & HC jurisprudence." },
-    { n: '03', t: 'Lawyer edits are the teacher.', b: 'Every override, every redline, every reject — captured with consent, applied to the model. A compounding data moat.' },
-    { n: '04', t: 'Privacy is a primitive, not a feature.', b: "Tenant isolation. PII stripping at write. DPDP-compliant. Your matter data never leaves your firm's boundary." },
+    { n: '01', t: 'Show the source.', b: 'Every legal statement points to the Act and section it rests on, so you can read it yourself.' },
+    { n: '02', t: 'Say "no source found" instead of guessing.', b: "If the library doesn't cover your question, NyayAI tells you and points you to where you can search." },
+    { n: '03', t: 'A tool for advocates, not legal advice.', b: 'You stay in charge of anything you file or send. NyayAI helps you get there faster.' },
+    { n: '04', t: 'Your data is yours.', b: 'Private to your account, encrypted in transit, and deletable whenever you want.' },
   ]
   return (
     <section className="section" style={{ paddingBottom: 40 }}>
@@ -370,7 +339,7 @@ function Tenets() {
             </div>
           </div>
           <div>
-            <h2 className="h2">Four non-negotiables we built the system around.</h2>
+            <h2 className="h2">Four rules we build by.</h2>
           </div>
         </div>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '1px', background: 'var(--rule)', border: '1px solid var(--rule)', borderRadius: 4, overflow: 'hidden' }}>
@@ -391,19 +360,18 @@ function CTA() {
   return (
     <section className="cta-block">
       <div className="container">
-        <div className="eyebrow" style={{ justifyContent: 'center' }}>Closed beta · 14 partner firms</div>
+        <div className="eyebrow" style={{ justifyContent: 'center' }}>In beta · Founding members</div>
         <h2 className="h1" style={{ margin: '24px auto 24px', maxWidth: '18ch' }}>
           Put <em className="italic gold">nyaya</em> in the hands of your practice.
         </h2>
         <p className="lede" style={{ margin: '0 auto 36px', maxWidth: '54ch' }}>
-          We're rolling out firm-by-firm, with a two-week paid pilot and a senior-partner review at the end.
-          If it doesn't save you 8+ hours per associate per week, you walk.
+          The first 50 advocates pay ₹499 a month, kept for as long as they stay subscribed. Start free.
         </p>
         <div style={{ display: 'flex', gap: 12, justifyContent: 'center' }}>
           <Link to="/register" className="btn btn-primary btn-lg">
-            Request firm access <span>→</span>
+            Join the beta <span>→</span>
           </Link>
-          <Link to="/about" className="btn btn-ghost btn-lg">Read the research note</Link>
+          <Link to="/pricing" className="btn btn-ghost btn-lg">See pricing</Link>
         </div>
       </div>
     </section>
@@ -438,7 +406,7 @@ export default function HomePage() {
                   <>
                     <Link to="/login" className="btn btn-ghost">Sign in</Link>
                     <Link to="/register" className="btn btn-primary">
-                      Request access <span style={{ fontSize: 14 }}>→</span>
+                      Join the beta <span style={{ fontSize: 14 }}>→</span>
                     </Link>
                   </>
                 )}
@@ -452,7 +420,7 @@ export default function HomePage() {
         {/* Hero */}
         <section className="hero">
           <span className="corner-mark tl">[ 01 ] Landing</span>
-          <span className="corner-mark tr">Private beta · Reg. no. BLR-2026-0091</span>
+          <span className="corner-mark tr">In beta</span>
           <div className="container">
             <div className="hero-grid">
               <div>
@@ -463,29 +431,14 @@ export default function HomePage() {
                   <span>in modern India.</span>
                 </h1>
                 <p className="lede">
-                  NyayAI is a retrieval-grounded legal copilot trained on Indian statutes, precedent, and the
-                  working patterns of practising lawyers. It turns complex legal problems into structured,
-                  citable, defensible answers — at the pace your practice runs.
+                  NyayAI is a research and drafting aid for advocates in India. It answers from the text
+                  of Indian statutes with section citations, and drafts in your own format.
                 </p>
                 <div className="hero-cta">
                   <Link to="/register" className="btn btn-primary btn-lg">
-                    Request firm access <span style={{ fontSize: 14 }}>→</span>
+                    Join the beta <span style={{ fontSize: 14 }}>→</span>
                   </Link>
-                  <button className="btn btn-gold btn-lg">Watch the 90-second demo</button>
-                </div>
-                <div className="hero-meta">
-                  <div>
-                    <div className="hero-stat-num">2.4M<span className="gold italic">+</span></div>
-                    <div className="hero-stat-label">Indian judgments indexed</div>
-                  </div>
-                  <div>
-                    <div className="hero-stat-num">1,187</div>
-                    <div className="hero-stat-label">Statutes & amendments</div>
-                  </div>
-                  <div>
-                    <div className="hero-stat-num">94<span className="ink-3">%</span></div>
-                    <div className="hero-stat-label">Citation accuracy, audited</div>
-                  </div>
+                  <Link to="/pricing" className="btn btn-gold btn-lg">See pricing</Link>
                 </div>
               </div>
               <div>
@@ -514,7 +467,7 @@ export default function HomePage() {
                 </div>
               </Link>
               <p className="footer-brand-p">
-                India's legal operating system. Built on retrieval-grounded reasoning over statutes, case law, and practitioner workflows.
+                A research and drafting aid for advocates in India. It does not give legal advice.
               </p>
               <div className="footer-langs" style={{ fontFamily: 'var(--serif)', fontStyle: 'italic' }}>
                 <span>न्याय</span>
@@ -527,39 +480,16 @@ export default function HomePage() {
               <h4>Product</h4>
               <Link to="/features">Features</Link>
               <Link to="/pricing">Pricing</Link>
-              <a href="#">Changelog</a>
-              <a href="#">API Docs</a>
-              <a href="#">Status</a>
-            </div>
-            <div className="footer-col">
-              <h4>Practice</h4>
-              <a href="#">Research</a>
-              <a href="#">Drafting</a>
-              <a href="#">Compliance</a>
-              <a href="#">Case Strategy</a>
-              <a href="#">Litigation</a>
             </div>
             <div className="footer-col">
               <h4>Company</h4>
               <Link to="/about">About</Link>
-              <a href="#">Research Notes</a>
-              <a href="#">Careers</a>
-              <a href="#">Press</a>
-              <a href="#">Contact</a>
-            </div>
-            <div className="footer-col">
-              <h4>Legal</h4>
-              <a href="#">Terms of Service</a>
-              <a href="#">Privacy</a>
-              <a href="#">Data Handling</a>
-              <a href="#">Bar Compliance</a>
-              <a href="#">Responsible AI</a>
             </div>
           </div>
           <div className="footer-word">NyayAI</div>
           <div className="footer-bottom">
-            <span>© 2026 NyayAI Technologies Pvt. Ltd. · Incorporated in Bengaluru</span>
-            <span>v 0.9.2 · Private beta</span>
+            <span>© 2026 NyayAI · A research and drafting aid for advocates. Not legal advice.</span>
+            <span>In beta</span>
           </div>
         </div>
       </footer>

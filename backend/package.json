@@ -4,7 +4,7 @@
   "description": "NyayAI - AI-powered Indian Legal Platform Backend",
   "main": "src/index.js",
   "engines": {
-    "node": "21.x"
+    "node": "22.x"
   },
   "scripts": {
     "dev": "nodemon src/index.js",

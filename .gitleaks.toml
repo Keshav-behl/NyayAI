@@ -1,0 +1,9 @@
+title = "NyayAI gitleaks config"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "CI-only placeholders and docs"
+regexes = ['''ci-only-not-a-secret''']
+paths = ['''docs/build-kit/.*''', '''ingestion/sources/.*\.pdf''']

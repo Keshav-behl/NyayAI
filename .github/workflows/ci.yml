@@ -1,0 +1,80 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: nyayai
+          POSTGRES_PASSWORD: nyayai
+          POSTGRES_DB: nyayai_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U nyayai" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DATABASE_URL: postgresql://nyayai:nyayai@localhost:5432/nyayai_test
+      JWT_SECRET: ci-only-not-a-secret
+      JWT_REFRESH_SECRET: ci-only-not-a-secret-either
+      NODE_ENV: test
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+      - run: npm ci
+      - run: npx prisma generate
+      - run: npx prisma migrate deploy
+      - run: npm test -- --passWithNoTests
+
+  frontend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      # Lint is turned on in P04 once an ESLint config is added (the repo has none today).
+      - run: npm run build
+
+  security:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: gitleaks
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - name: npm audit (high and above)
+        run: |
+          (cd backend && npm audit --omit=dev --audit-level=high) || echo "::warning::backend npm audit found issues"
+          (cd frontend && npm audit --omit=dev --audit-level=high) || echo "::warning::frontend npm audit found issues"
+      - name: semgrep
+        run: |
+          pipx install semgrep
+          semgrep scan --config p/javascript --config p/nodejs --error --quiet backend/src frontend/src || echo "::warning::semgrep findings, see log"

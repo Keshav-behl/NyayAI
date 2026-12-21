@@ -1,0 +1,90 @@
+{
+  "bns:Bharatiya Nyaya Sanhita": {
+    "shortTitle": "Bharatiya Nyaya Sanhita",
+    "year": 2023,
+    "namespace": "bns",
+    "itemHandle": "123456789/20062",
+    "sourceUrl": "https://www.indiacode.nic.in/handle/123456789/20062?view_type=browse",
+    "pdfUrl": "https://indiacode.nic.in/bitstream/123456789/20062/1/a202345.pdf",
+    "filename": "a202345.pdf",
+    "downloadedAt": "2026-08-08T21:07:41.234Z",
+    "sha256": "ff92dcc72778944011807644b6033b1140ddbe6d7e9f82ac32fd419dae03aa86"
+  },
+  "bnss:Bharatiya Nagarik Suraksha Sanhita": {
+    "shortTitle": "Bharatiya Nagarik Suraksha Sanhita",
+    "year": 2023,
+    "namespace": "bnss",
+    "itemHandle": "123456789/20099",
+    "sourceUrl": "https://www.indiacode.nic.in/handle/123456789/20099?view_type=browse",
+    "pdfUrl": "https://indiacode.nic.in/bitstream/123456789/20099/1/A202346.pdf",
+    "filename": "A202346.pdf",
+    "downloadedAt": "2026-08-08T21:07:50.114Z",
+    "sha256": "54b27a4f2786dc5867c2cc23391e8359b3b29125684119acbc652d1630a716d6"
+  },
+  "ipc:Indian Penal Code": {
+    "shortTitle": "Indian Penal Code",
+    "year": 1860,
+    "namespace": "ipc",
+    "itemHandle": null,
+    "sourceUrl": "https://www.indiacode.nic.in/repealedfileopen?rfilename=A1860-45.pdf",
+    "pdfUrl": "https://www.indiacode.nic.in/repealedfileopen?rfilename=A1860-45.pdf",
+    "filename": "A1860-45.pdf",
+    "downloadedAt": "2026-08-08T21:08:13.320Z",
+    "sha256": "ae8920ad726fbb6dfdec8d327c4bdda580ca175bcad1ef4212ca868fe4d1ea3a"
+  },
+  "statutes:Indian Contract Act": {
+    "shortTitle": "Indian Contract Act",
+    "year": 1872,
+    "namespace": "statutes",
+    "itemHandle": "123456789/2187",
+    "sourceUrl": "https://www.indiacode.nic.in/handle/123456789/2187?view_type=browse",
+    "pdfUrl": "https://indiacode.nic.in/bitstream/123456789/2187/2/A187209.pdf",
+    "filename": "A187209.pdf",
+    "downloadedAt": "2026-08-08T21:08:26.318Z",
+    "sha256": "d756d45a58c4cd8440e70a0189ea1fda9d7c5dfcdd6ef31a5f2ecd9cb209c59d"
+  },
+  "statutes:Consumer Protection Act": {
+    "shortTitle": "Consumer Protection Act",
+    "year": 2019,
+    "namespace": "statutes",
+    "itemHandle": "123456789/15256",
+    "sourceUrl": "https://www.indiacode.nic.in/handle/123456789/15256?view_type=browse",
+    "pdfUrl": "https://indiacode.nic.in/bitstream/123456789/15256/1/eng201935.pdf",
+    "filename": "eng201935.pdf",
+    "downloadedAt": "2026-08-08T21:08:30.774Z",
+    "sha256": "414fb1edd9b0f7fbc2839ad92fb2b29ebfa3b557e70e928ab4a535802199e3e7"
+  },
+  "statutes:Right to Information Act": {
+    "shortTitle": "Right to Information Act",
+    "year": 2005,
+    "namespace": "statutes",
+    "itemHandle": "123456789/2065",
+    "sourceUrl": "https://www.indiacode.nic.in/handle/123456789/2065?view_type=browse",
+    "pdfUrl": "https://indiacode.nic.in/bitstream/123456789/2065/1/aa2005.pdf",
+    "filename": "aa2005.pdf",
+    "downloadedAt": "2026-08-08T21:08:34.947Z",
+    "sha256": "8956eaba5db4079674bc16e50c14b210e8872c28e8a18f458f01a8fbcdde1479"
+  },
+  "personal_law:Guardians and Wards Act": {
+    "shortTitle": "Guardians and Wards Act",
+    "year": 1890,
+    "namespace": "personal_law",
+    "itemHandle": "123456789/2318",
+    "sourceUrl": "https://www.indiacode.nic.in/handle/123456789/2318?view_type=browse",
+    "pdfUrl": "https://indiacode.nic.in/bitstream/123456789/2318/1/189008.pdf",
+    "filename": "189008.pdf",
+    "downloadedAt": "2026-08-08T21:08:39.159Z",
+    "sha256": "b9cdae6839d9a4c4a268953185db8792b29b9f5bb835cc56ec88505fca55b244"
+  },
+  "cpc:Code of Civil Procedure": {
+    "shortTitle": "Code of Civil Procedure",
+    "year": 1908,
+    "namespace": "cpc",
+    "itemHandle": "123456789/2191",
+    "sourceUrl": "https://www.indiacode.nic.in/handle/123456789/2191?view_type=browse",
+    "pdfUrl": "https://indiacode.nic.in/bitstream/123456789/2191/1/A190805.pdf",
+    "filename": "A190805.pdf",
+    "downloadedAt": "2026-08-08T21:08:45.651Z",
+    "sha256": "8849fc32fdca660d16cf64b0f0ccdc97c453d54006947f67f73420765bd03946"
+  }
+}
