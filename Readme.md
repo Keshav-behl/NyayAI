@@ -1,7 +1,13 @@
 # NyayAI — AI-Powered Indian Legal Platform
 ### Claude Code Handoff Document — Read This Fully Before Touching Any File
 
-> Last updated: April 2026 | Status: Week 6 of 7 complete
+> Last updated: December 2026 | Status: beta. Phase 0 (truthful site + repo hygiene) done.
+>
+> **Live frontend:** https://nyay-ai-delta.vercel.app (backend on Render; its database must be restored before sign-in works).
+> **Plan and rules:** read `CLAUDE.md`, `AGENTS.md` and `docs/build-kit/00-START-HERE.md` first.
+> **Not legal advice:** NyayAI is a research and drafting aid for advocates. It does not give legal advice.
+>
+> Marketplace (Lawyers, Consultations) and Organizations are hidden behind `VITE_FEATURE_MARKETPLACE` / `VITE_FEATURE_ORGS` (default off).
 
 ---
 
@@ -392,7 +398,7 @@ A Claude Design handoff bundle exists at the project root (`NyayAI-handoff.zip`)
 The handoff bundle contains:
 - `project/styles.css` — 1,287 line design system
 - `project/src/home.jsx` — interactive chat demo with streaming UI
-- `project/src/pricing.jsx` — 3-tier pricing (Advocate ₹4,900, Chambers ₹3,900/seat, Institution custom)
+- `frontend/src/pages/PricingPage.jsx` — Free, Advocate (₹799/month or ₹7,999/year), Founding member (₹499/month or ₹4,999/year, first 50, until 31 Jan 2027)
 - `project/src/features.jsx` — features page
 - `project/src/about.jsx` — about page
 - `project/src/shared.jsx` — Nav, Footer, Language ribbon (12 Indian languages)

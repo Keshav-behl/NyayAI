@@ -17,6 +17,7 @@ import OrganizationsPage from './pages/OrganizationsPage'
 import OrganizationDetailPage from './pages/OrganizationDetailPage'
 import AdminIngestionPage from './pages/AdminIngestionPage'
 import { Link, useLocation } from 'react-router-dom'
+import { FLAGS, DISCLAIMER } from './flags'
 
 function PublicNav() {
   const location = useLocation()
@@ -45,7 +46,7 @@ function PublicNav() {
                 <>
                   <Link to="/login" className="btn btn-ghost">Sign in</Link>
                   <Link to="/register" className="btn btn-primary">
-                    Request access <span style={{ fontSize: 14 }}>→</span>
+                    Join the beta <span style={{ fontSize: 14 }}>→</span>
                   </Link>
                 </>
               )}
@@ -71,7 +72,7 @@ function PublicFooter() {
               </div>
             </Link>
             <p className="footer-brand-p">
-              India's legal operating system. Built on retrieval-grounded reasoning over statutes, case law, and practitioner workflows.
+              {DISCLAIMER}
             </p>
             <div className="footer-langs" style={{ fontFamily: 'var(--serif)', fontStyle: 'italic' }}>
               <span>न्याय</span>
@@ -84,35 +85,16 @@ function PublicFooter() {
             <h4>Product</h4>
             <Link to="/features">Features</Link>
             <Link to="/pricing">Pricing</Link>
-            <a href="#">Changelog</a>
-            <a href="#">API Docs</a>
-          </div>
-          <div className="footer-col">
-            <h4>Practice</h4>
-            <a href="#">Research</a>
-            <a href="#">Drafting</a>
-            <a href="#">Compliance</a>
-            <a href="#">Case Strategy</a>
           </div>
           <div className="footer-col">
             <h4>Company</h4>
             <Link to="/about">About</Link>
-            <a href="#">Research Notes</a>
-            <a href="#">Careers</a>
-            <a href="#">Contact</a>
-          </div>
-          <div className="footer-col">
-            <h4>Legal</h4>
-            <a href="#">Terms of Service</a>
-            <a href="#">Privacy</a>
-            <a href="#">Data Handling</a>
-            <a href="#">Responsible AI</a>
           </div>
         </div>
         <div className="footer-word">NyayAI</div>
         <div className="footer-bottom">
-          <span>© 2026 NyayAI Technologies Pvt. Ltd. · Incorporated in Bengaluru</span>
-          <span>v 0.9.2 · Private beta</span>
+          <span>© 2026 NyayAI · {DISCLAIMER}</span>
+          <span>In beta</span>
         </div>
       </div>
     </footer>
@@ -152,27 +134,35 @@ export default function App() {
           <Route path="/profile" element={
             <PrivateRoute><ProfilePage /></PrivateRoute>
           } />
-          <Route path="/lawyers" element={
-            <PrivateRoute><LawyersPage /></PrivateRoute>
-          } />
+          {FLAGS.marketplace && (
+            <Route path="/lawyers" element={
+              <PrivateRoute><LawyersPage /></PrivateRoute>
+            } />
+          )}
           <Route path="/documents" element={
             <PrivateRoute><DocumentsPage /></PrivateRoute>
           } />
-          <Route path="/consultations" element={
-            <PrivateRoute><ConsultationsPage /></PrivateRoute>
-          } />
+          {FLAGS.marketplace && (
+            <Route path="/consultations" element={
+              <PrivateRoute><ConsultationsPage /></PrivateRoute>
+            } />
+          )}
           <Route path="/legal-research" element={
             <PrivateRoute><LegalResearchPage /></PrivateRoute>
           } />
           <Route path="/chat" element={
             <PrivateRoute><ChatPage /></PrivateRoute>
           } />
-          <Route path="/organizations" element={
-            <PrivateRoute><OrganizationsPage /></PrivateRoute>
-          } />
-          <Route path="/organizations/:id" element={
-            <PrivateRoute><OrganizationDetailPage /></PrivateRoute>
-          } />
+          {FLAGS.orgs && (
+            <Route path="/organizations" element={
+              <PrivateRoute><OrganizationsPage /></PrivateRoute>
+            } />
+          )}
+          {FLAGS.orgs && (
+            <Route path="/organizations/:id" element={
+              <PrivateRoute><OrganizationDetailPage /></PrivateRoute>
+            } />
+          )}
           <Route path="/admin/ingestion" element={
             <PrivateRoute><AdminIngestionPage /></PrivateRoute>
           } />

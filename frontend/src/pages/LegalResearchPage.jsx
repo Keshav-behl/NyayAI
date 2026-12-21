@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
+import { FLAGS } from '../flags'
 import api from '../services/api'
 
 const SAMPLE_QUESTIONS = [
@@ -74,7 +75,7 @@ export default function LegalResearchPage() {
         <Link to="/dashboard" className="font-heading text-2xl text-gold-400">NyayAI</Link>
         <div className="flex items-center gap-4">
           <Link to="/dashboard" className="text-white/50 hover:text-white text-sm transition-colors">Dashboard</Link>
-          <Link to="/lawyers" className="text-white/50 hover:text-white text-sm transition-colors">Lawyers</Link>
+          {FLAGS.marketplace && <Link to="/lawyers" className="text-white/50 hover:text-white text-sm transition-colors">Lawyers</Link>}
           <Link to="/documents" className="text-white/50 hover:text-white text-sm transition-colors">Documents</Link>
           <Link to="/profile" className="text-white/50 hover:text-white text-sm transition-colors">Profile</Link>
         </div>
