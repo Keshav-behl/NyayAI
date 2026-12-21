@@ -1,0 +1,325 @@
+openapi: 3.0.3
+info:
+  title: NyayAI API
+  version: 0.2.0
+  description: |
+    Contract between backend and frontend. Matters and hearings (P10) are
+    complete; the rest of P09 (drafts, templates, documents, billing, usage,
+    consent) is still to be added.
+    Every endpoint needs `Authorization: Bearer <access token>` unless marked otherwise.
+    Errors: `{ "error": { "code": "...", "message": "..." } }`. Records you don't own return 404.
+    Dates are court days in IST as `YYYY-MM-DD`.
+servers:
+  - url: /api/v1
+security:
+  - bearer: []
+paths:
+  /matters:
+    get:
+      summary: List my matters
+      parameters:
+        - { name: status, in: query, schema: { $ref: '#/components/schemas/MatterStatus' } }
+        - { name: q, in: query, description: 'Searches title, client, court, case number and CNR', schema: { type: string, maxLength: 100 } }
+        - { name: cursor, in: query, schema: { type: string, format: uuid } }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 50 } }
+      responses:
+        '200':
+          description: Page of matters, most recently updated first
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      matters: { type: array, items: { $ref: '#/components/schemas/Matter' } }
+                      nextCursor: { type: string, format: uuid, nullable: true }
+    post:
+      summary: Create a matter
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/MatterInput' } } }
+      responses:
+        '201': { $ref: '#/components/responses/MatterResponse' }
+        '400': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+  /matters/{id}:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    get:
+      summary: One matter with all its hearings (oldest first)
+      responses:
+        '200': { $ref: '#/components/responses/MatterResponse' }
+        '404': { $ref: '#/components/responses/Error' }
+    patch:
+      summary: Update a matter (any subset of fields)
+      requestBody:
+        content: { application/json: { schema: { $ref: '#/components/schemas/MatterPatch' } } }
+      responses:
+        '200': { $ref: '#/components/responses/MatterResponse' }
+        '404': { $ref: '#/components/responses/Error' }
+    delete:
+      summary: Delete a matter and its hearings
+      responses:
+        '204': { description: Deleted }
+        '404': { $ref: '#/components/responses/Error' }
+  /matters/{id}/hearings:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    post:
+      summary: Add a hearing date to a matter
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/HearingInput' } } }
+      responses:
+        '201': { $ref: '#/components/responses/HearingResponse' }
+        '404': { $ref: '#/components/responses/Error' }
+  /matters/import/preview:
+    post:
+      summary: Read an .xlsx or .csv diary and suggest a column mapping (nothing is saved)
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file: { type: string, format: binary, description: '.xlsx or .csv, at most 2 MB and 2,000 rows' }
+      responses:
+        '200':
+          description: Preview
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      columns: { type: array, items: { type: string } }
+                      rowCount: { type: integer }
+                      sampleRows: { type: array, maxItems: 5, items: { type: object, additionalProperties: { type: string } } }
+                      suggestedMapping: { $ref: '#/components/schemas/ImportMapping' }
+        '400': { $ref: '#/components/responses/Error' }
+  /matters/import/commit:
+    post:
+      summary: Import the file again with the confirmed mapping; valid rows are created together
+      description: The file is sent again (no server-side upload id), so nothing can be imported from another user's upload.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file, mapping]
+              properties:
+                file: { type: string, format: binary }
+                mapping: { type: string, description: 'JSON-encoded ImportMapping; title and court are required' }
+      responses:
+        '200':
+          description: Result
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      created: { type: integer }
+                      skipped: { type: integer }
+                      errors:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            row: { type: integer, description: 'Spreadsheet row number (header is row 1)' }
+                            errors: { type: array, items: { type: string } }
+        '400': { $ref: '#/components/responses/Error' }
+  /hearings:
+    get:
+      summary: My hearings in a date range (default today to today+7, at most 92 days), excluding archived matters
+      parameters:
+        - { name: from, in: query, schema: { type: string, format: date } }
+        - { name: to, in: query, schema: { type: string, format: date } }
+      responses:
+        '200':
+          description: Hearings ordered by date
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      hearings: { type: array, items: { $ref: '#/components/schemas/Hearing' } }
+  /hearings/{id}:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    patch:
+      summary: Edit a hearing
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                date: { type: string, format: date }
+                purpose: { type: string, maxLength: 200, nullable: true }
+                outcome: { type: string, maxLength: 100, nullable: true }
+                note: { type: string, maxLength: 5000, nullable: true }
+      responses:
+        '200': { $ref: '#/components/responses/HearingResponse' }
+        '404': { $ref: '#/components/responses/Error' }
+    delete:
+      summary: Delete a hearing
+      responses:
+        '204': { description: Deleted }
+        '404': { $ref: '#/components/responses/Error' }
+  /hearings/{id}/next:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    post:
+      summary: Record what happened and the next date, in one transaction
+      description: |
+        Outcome "Disposed" marks the matter disposed and needs no nextDate.
+        Otherwise nextDate is required, today or later and within 2 years.
+        Safe to retry: a second call with the same nextDate does not create a duplicate.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [outcome]
+              properties:
+                outcome: { type: string, maxLength: 100, example: Adjourned }
+                nextDate: { type: string, format: date }
+                purpose: { type: string, maxLength: 200 }
+                note: { type: string, maxLength: 5000 }
+      responses:
+        '200':
+          description: The updated hearing and the next one (null when disposed)
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      hearing: { $ref: '#/components/schemas/Hearing' }
+                      next: { type: object, nullable: true, allOf: [{ $ref: '#/components/schemas/Hearing' }], description: 'null when the matter was disposed' }
+        '400': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+  /hearings/{id}/share:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    get:
+      summary: Text and WhatsApp link for telling the client the next date (we never send messages)
+      responses:
+        '200':
+          description: Share text
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      text: { type: string, example: 'Sharma v. Sharma: next date 22 Jan 2027 before JMIC, Karnal. Purpose: Evidence. – Adv. K. Behl' }
+                      whatsappUrl: { type: string, format: uri }
+        '404': { $ref: '#/components/responses/Error' }
+components:
+  securitySchemes:
+    bearer: { type: http, scheme: bearer, bearerFormat: JWT }
+  parameters:
+    Id: { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+  responses:
+    Error:
+      description: Error
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              error:
+                type: object
+                properties:
+                  code: { type: string }
+                  message: { type: string }
+    MatterResponse:
+      description: A matter
+      content:
+        application/json:
+          schema: { type: object, properties: { data: { type: object, properties: { matter: { $ref: '#/components/schemas/Matter' } } } } }
+    HearingResponse:
+      description: A hearing
+      content:
+        application/json:
+          schema: { type: object, properties: { data: { type: object, properties: { hearing: { $ref: '#/components/schemas/Hearing' } } } } }
+  schemas:
+    MatterStatus: { type: string, enum: [ACTIVE, DISPOSED, ARCHIVED] }
+    MatterPatch:
+      type: object
+      properties:
+        title: { type: string, minLength: 1, maxLength: 200 }
+        court: { type: string, minLength: 1, maxLength: 200 }
+        clientName: { type: string, maxLength: 200, nullable: true }
+        clientPhone: { type: string, maxLength: 20, nullable: true }
+        caseType: { type: string, maxLength: 200, nullable: true }
+        caseNumber: { type: string, maxLength: 100, nullable: true }
+        cnr: { type: string, pattern: '^[A-Z]{4}\d{12}$', nullable: true, description: 'Spaces removed and upper-cased by the server; unique per advocate' }
+        stage: { type: string, maxLength: 200, nullable: true }
+        status: { $ref: '#/components/schemas/MatterStatus' }
+        notes: { type: string, maxLength: 5000, nullable: true }
+    MatterInput:
+      allOf:
+        - $ref: '#/components/schemas/MatterPatch'
+        - { type: object, required: [title, court] }
+    Matter:
+      allOf:
+        - $ref: '#/components/schemas/MatterPatch'
+        - type: object
+          properties:
+            id: { type: string, format: uuid }
+            createdAt: { type: string, format: date-time }
+            updatedAt: { type: string, format: date-time }
+            hearings: { type: array, items: { $ref: '#/components/schemas/Hearing' }, description: 'Only on GET /matters/{id}' }
+    HearingInput:
+      type: object
+      required: [date]
+      properties:
+        date: { type: string, format: date }
+        purpose: { type: string, maxLength: 200 }
+        note: { type: string, maxLength: 5000 }
+    Hearing:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        matterId: { type: string, format: uuid }
+        date: { type: string, format: date }
+        purpose: { type: string, nullable: true }
+        outcome: { type: string, nullable: true }
+        note: { type: string, nullable: true }
+        source: { type: string, enum: [MANUAL, IMPORT, COURT_DATA] }
+        matter:
+          type: object
+          description: Included in lists
+          properties:
+            id: { type: string, format: uuid }
+            title: { type: string }
+            court: { type: string }
+            caseNumber: { type: string, nullable: true }
+            status: { $ref: '#/components/schemas/MatterStatus' }
+    ImportMapping:
+      type: object
+      description: Field → column header in the file
+      properties:
+        title: { type: string }
+        clientName: { type: string }
+        clientPhone: { type: string }
+        court: { type: string }
+        caseNumber: { type: string }
+        cnr: { type: string }
+        nextDate: { type: string }
+        purpose: { type: string }
