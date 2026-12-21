@@ -1,33 +1,48 @@
+# Production setup on Render. Paid plans only: a free Postgres expires after 30 days
+# and is deleted 14 days later (this is what took production down in Aug 2026).
+# Secrets are never written here: keys marked sync: false are set in the dashboard.
+
 databases:
   - name: nyayai-postgres
-    plan: free
+    plan: basic-256mb
+    postgresMajorVersion: "16"
+    region: oregon
     databaseName: nyayai_db
     user: nyayai_user
+    ipAllowList: [] # internal access only
 
 services:
   - type: web
     name: nyayai-backend
     runtime: node
-    plan: free
+    plan: starter
+    region: oregon
     rootDir: backend
-    buildCommand: npm install && npx prisma generate && npx prisma migrate deploy
+    buildCommand: npm ci && npx prisma generate
+    preDeployCommand: npx prisma migrate deploy
     startCommand: npm start
     healthCheckPath: /health
     envVars:
       - key: NODE_ENV
         value: production
+      - key: NODE_VERSION
+        value: "22"
       - key: DATABASE_URL
         fromDatabase:
           name: nyayai-postgres
           property: connectionString
       - key: JWT_SECRET
         generateValue: true
-      - key: JWT_EXPIRES_IN
-        value: 7d
-      - key: JWT_REFRESH_EXPIRES_IN
-        value: 30d
-      # Comma-separated list of allowed frontend origins (local dev + Vercel prod).
-      # Update after Phase 8 with the deployed Vercel URL.
+      - key: REFRESH_TOKEN_PEPPER
+        generateValue: true
+      # Access tokens last 15 minutes; refresh cookies 30 days (P03).
+      - key: ACCESS_TOKEN_TTL
+        value: 15m
+      # The site and API are on different sites until P18 puts them on one
+      # domain, so the refresh cookie must be SameSite=None (always Secure).
+      - key: REFRESH_COOKIE_SAMESITE
+        value: none
+      # Comma-separated allowed frontend origins, e.g. https://nyay-ai-delta.vercel.app
       - key: FRONTEND_URL
         sync: false
       - key: RATE_LIMIT_WINDOW_MS
@@ -36,15 +51,40 @@ services:
         value: "100"
       - key: LOG_LEVEL
         value: info
+      # Feature flags: everything not ready for advocates stays off.
+      - key: FEATURE_MARKETPLACE
+        value: "false"
+      - key: FEATURE_ORGS
+        value: "false"
+      - key: FEATURE_CITIZEN_CHAT
+        value: "false"
+      - key: FEATURE_COURT_DATA_API
+        value: "false"
+      - key: FEATURE_GATEWAY_PAYMENTS
+        value: "false"
       - key: PINECONE_API_KEY
         sync: false
       - key: PINECONE_INDEX_NAME
         value: nyayai-legal
       - key: PINECONE_HOST
         sync: false
+      # AI provider setup moves to a single module in P05.
       - key: NVIDIA_API_KEY
         sync: false
-      - key: NVIDIA_MODEL
-        value: nvidia/llama-3.3-nemotron-super-49b-v1.5
       - key: ANTHROPIC_API_KEY
         sync: false
+
+# Frontend static site, enabled in P18 (Vercel Hobby is non-commercial only).
+#  - type: web
+#    name: nyayai-frontend
+#    runtime: static
+#    rootDir: frontend
+#    buildCommand: npm ci && npm run build
+#    staticPublishPath: dist
+#    routes:
+#      - type: rewrite
+#        source: /*
+#        destination: /index.html
+#    envVars:
+#      - key: VITE_API_URL
+#        sync: false

@@ -19,19 +19,27 @@ jest.mock('../utils/prisma', () => ({
   },
 }));
 
+const { prisma } = require('../utils/prisma');
+
 describe('Health Check', () => {
-  it('GET /health returns 200 with status ok', async () => {
+  it('GET /health returns only {status: ok}', async () => {
     const res = await request(app).get('/health');
     expect(res.status).toBe(200);
-    expect(res.body.status).toBe('ok');
-    expect(res.body.service).toBe('NyayAI API');
-    expect(res.body.database).toBeDefined();
+    expect(res.body).toEqual({ status: 'ok' });
   });
 
-  it('GET /health includes uptime and memory fields', async () => {
-    const res = await request(app).get('/health');
-    expect(res.body.uptime).toBeGreaterThanOrEqual(0);
-    expect(res.body.memory.heapUsedMB).toBeGreaterThan(0);
+  it('GET /health/ready returns 200 {db: ok} when the database answers', async () => {
+    prisma.$queryRaw.mockResolvedValueOnce([{ 1: 1 }]);
+    const res = await request(app).get('/health/ready');
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({ db: 'ok' });
+  });
+
+  it('GET /health/ready returns 503 {db: down} when the database fails', async () => {
+    prisma.$queryRaw.mockRejectedValueOnce(new Error('P1001 cannot reach db.example:5432'));
+    const res = await request(app).get('/health/ready');
+    expect(res.status).toBe(503);
+    expect(res.body).toEqual({ db: 'down' });
   });
 });
 
