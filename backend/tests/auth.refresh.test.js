@@ -7,7 +7,7 @@ describeDb('refresh tokens: cookie only, rotation and reuse detection', () => {
 
   beforeAll(async () => {
     ctx = loadApp();
-    user = await createUser(ctx.prisma, { label: 'refresh' });
+    user = await createUser(ctx.prisma, { label: 'rotation' });
   });
 
   afterAll(async () => {
@@ -26,7 +26,8 @@ describeDb('refresh tokens: cookie only, rotation and reuse detection', () => {
     expect(cookie).toMatch(/SameSite=Strict/i);
     expect(cookie).toMatch(/Path=\/api\/v1\/auth/);
     expect(res.body.data.accessToken).toBeTruthy();
-    expect(JSON.stringify(res.body)).not.toMatch(/refresh/i);
+    expect(Object.keys(res.body.data).sort()).toEqual(['accessToken', 'user']);
+    expect(JSON.stringify(res.body)).not.toMatch(/refreshToken|tokenHash/);
   });
 
   it('stores only a hash of the refresh token', async () => {

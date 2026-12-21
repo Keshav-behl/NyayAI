@@ -29,7 +29,9 @@ describeDb('non-UUID ids are rejected with 400', () => {
     ['patch', `/api/v1/admin/users/${BAD}/deactivate`, 'admin'],
   ];
 
-  it.each(routes)('%s %s → 400', async (method, path, who, body) => {
+  // Pad every row to four values: a three-value row would make Jest pass
+  // its done callback as the fourth argument.
+  it.each(routes.map((r) => [r[0], r[1], r[2], r[3] || null]))('%s %s → 400', async (method, path, who, body) => {
     let req = request(ctx.app)[method](path);
     if (who) req = req.set('Authorization', bearer(ctx.tokens, who === 'admin' ? admin : user));
     const res = await (body ? req.send(body) : req);
